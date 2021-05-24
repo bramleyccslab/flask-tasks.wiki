@@ -1,3 +1,5 @@
+This instruction is largely credited to Alisdair Tullo. Bonan made slight updates on May 24 2021.
+
 ## Summary
 
 This guide details how to set up Flask apps as a non-root user on eco, with only a small Apache configuration change needed for each app.
