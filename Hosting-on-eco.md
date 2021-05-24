@@ -1,4 +1,4 @@
-This instruction is largely credited to Alisdair Tullo. Bonan made slight updates on May 24 2021.
+This instruction is largely credited to Alisdair Tullo. Bonan first created this page on May 24 2021.
 
 ## Summary
 
