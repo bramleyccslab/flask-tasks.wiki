@@ -24,7 +24,7 @@ This guide details how to set up Flask apps as a non-root user on eco, with only
    * You should pick a name that is different to all the existing apps on the server. This example uses `atullo2_flasktasks`. So the app would be available as: `https://eco.ppls.ed.ac.uk/atullo2_flasktasks`.
    * This example uses port number 8000. When picking your own, it is important to make sure that you use one which isn't in use by any other experiment -- you'll need a way to coordinate this. (Alisdair: Port numbers for fixed services run by non-root users can range from 1024 to 32767 in Linux, so maybe give each person their own range of a few hundred ports, to avoid clashes.)
 
-
+You'd need to put in a support request to <is.helpline@ed.ac.uk> with the configuration that you want to add.
 
 Throughout the instructions, `[username]` refers to your username for eco and is likely to be your UUN. 
 For example, when the instruction says `mkdir /home/[username]/etc/`, you may type something like `mkdir /home/atullo2/etc/`.
