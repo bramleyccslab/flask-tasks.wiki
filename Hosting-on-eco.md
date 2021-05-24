@@ -12,152 +12,152 @@ This guide details how to set up Flask apps as a non-root user on eco, with only
 
 ## First ....
 
-- Log in to eco! All of the steps below should be performed on the server. (Checkout the lab handbook or ask Neil for your login credential)
-- Ask an administrator to create a Postgress databases user for you. They will need to share the username and password with you (see [Create database user](#Create-database-user)).
-- When serving your experiments to the public, you'd need to pick a name and port number for each experiment. 
+- Log in to eco! All of the steps below should be performed on the server. (Checkout the lab handbook or ask Neil for your login credential) 
 
 
-## Setting up
+## Ask an administrator to:
 
-Throughout this guide, 
-`[username]` refers to your username on eco, 
-`[expname]` refers to the name you picked for your experiment shown to the public,
-`[foldername]` refers to the name of the folder that holds your flask-app code.
+* Create a Postgress databases user for you. They will need to share your database username and password with you.
+* Configure Apache with a port number and app name:
+   * You should pick a name that is different to all the existing apps on the server. This example uses `atullo2_flasktasks`. So the app would be available as: `https://eco.ppls.ed.ac.uk/atullo2_flasktasks`.
+   * This example uses port number 8000. When picking your own, it is important to make sure that you use one which isn't in use by any other experiment -- you'll need a way to coordinate this. (Alisdair: Port numbers for fixed services run by non-root users can range from 1024 to 32767 in Linux, so maybe give each person their own range of a few hundred ports, to avoid clashes.)
 
 
 
-### One-off setup
+Throughout the instructions, `[username]` refers to your username for eco and is likely to be your UUN. 
+For example, when the instruction says `mkdir /home/[username]/etc/`, you may type something like `mkdir /home/atullo2/etc/`.
+
+
+## One-off setup
 
 Instructions in this section only need to be executed once _per user_ and the installed packages will be used across your multiple flask apps.
 
-1. Install Miniconda
+### 1. Install Miniconda
 
-    - Download miniconda with (e.g.) \
-`curl https://repo.anaconda.com/miniconda/Miniconda3-py39_4.9.2-Linux-x86_64.sh -o anaconda.sh`
-(You can find the latest version for Linux on the Miniconda download page: [https://docs.conda.io/en/latest/miniconda.html](https://docs.conda.io/en/latest/miniconda.html) )
-    - Install Miniconda by running the installer: ```bash anaconda.sh```
-    - Follow the prompts and allow it to run `conda init`
-    - Log out of eco and back in, you should see `(base)` added to the prompt on your shell
-    - Check location and versions of pip/python if you want: 
-  `which pip` / `which python` / `pip --version` / `python --version`
+* Download miniconda with (e.g.) `curl https://repo.anaconda.com/miniconda/Miniconda3-py39_4.9.2-Linux-x86_64.sh -o anaconda.sh`.
+You can find the latest version for Linux on the Miniconda download page: [https://docs.conda.io/en/latest/miniconda.html](https://docs.conda.io/en/latest/miniconda.html).
+* Install Miniconda by running the installer: `bash anaconda.sh`
+* Follow the prompts and allow it to run `conda init`
+* Log out of eco and back in, you should see `(base)` added to the prompt on your shell
+* Check location and versions of pip/python if you want: `which pip` / `which python` / `pip --version` / `python --version`
   
-2. Configure supervisor
+### 2. Configure supervisor
 
-    - Install `supervisor` in your base environment: `pip install supervisor`
-    - Make a config directory and log directory in your home files: `mkdir /home/[username]/etc/`
-    - Edit a supervisord config file in the config directory: `nano /home/[username]/etc/supervisord.conf`
-    - Add the following general config for `supervisord` and `supervisorctl` to the file:
-      ```
-      [supervisord]
-      logfile=/home/[username]/log/supervisor.log
-      loglevel=warn
-      
-      [supervisorctl]
-      serverurl=unix:///home/[username]/etc/supervisor.sock
-      
-      [unix_http_server]
-      file=/home/[username]/etc/supervisor.sock
-      
-      [rpcinterface:supervisor]
-      supervisor.rpcinterface_factory = supervisor.rpcinterface:make_main_rpcinterface
-      ```
+* Install `supervisor` in your base environment: `pip install supervisor`
+* Make a config directory and log directory in your home files: `mkdir /home/[username]/etc/`
+* Edit a supervisord config file in the config directory: `nano /home/[username]/etc/supervisord.conf`
+* Add the following general config for `supervisord` and `supervisorctl` to the file:
+  ```
+  [supervisord]
+  logfile=/home/[username]/log/supervisor.log
+  loglevel=warn
+  
+  [supervisorctl]
+  serverurl=unix:///home/[username]/etc/supervisor.sock
+  
+  [unix_http_server]
+  file=/home/[username]/etc/supervisor.sock
+  
+  [rpcinterface:supervisor]
+  supervisor.rpcinterface_factory = supervisor.rpcinterface:make_main_rpcinterface
+  ```
 
+### 3. Setup crontab 
 
-3. Make sure supervisord runs on reboot
+This is to make sure supervisord runs on reboot
 
-    - Edit your user's `crontab`: `EDITOR=nano crontab -e`
-    - Add this:
+* Edit your user's `crontab`: `EDITOR=nano crontab -e`
+* Add this:
  `@reboot /home/[username]/miniconda3/bin/supervisord -c /home/[username]/etc/supervisord.conf`
     
 
-4. Double-check github connection. In this guide we use Github to sync experiment code to the server, and do it via https protocol. For safety reasons, you'd need a personal access token generated by your github account. Checkout out how to do it on [Github docs](https://docs.github.com/en/github/authenticating-to-github/keeping-your-account-and-data-secure/creating-a-personal-access-token).
+### 4. Secure Github connection 
+
+In this guide we use Github to sync experiment code to the server, and do it via https protocol. For safety reasons, you'd need a personal access token generated by your github account. Checkout out how to do it on [Github docs](https://docs.github.com/en/github/authenticating-to-github/keeping-your-account-and-data-secure/creating-a-personal-access-token).
 
 
 
-### Per-app setup
+## Per-app setup
 
-1. Prepare your code, and sync it to the server: `git clone https://[token]@github.com/[github_username]/[foldername].git`
+### 1. Create a flask app for your experiment
 
-2. Create an environment for the app: `conda create -n flasktasks python`. If you have other tasks with different versions of libraries you can create separate environments for each of those tasks and name them accordingly. Checkout out this nice intro piece on [env management with conda](https://astrobiomike.github.io/unix/conda-intro).
+* Prepare your code, and sync it to the server: `git clone https://[token]@github.com/atullo2/flask-tasks.git` (use your own repository URL). This will create a folder, referred by `[foldername]` for later setup. In this example, `[foldername]` is `flask-tasks`.
 
-3. Activate this environment: `conda activate flasktasks`
+* Create an environment for the app: `conda create -n flasktasks python`. If you have other tasks with different versions of libraries you can create separate environments for each of those tasks and name them accordingly. Checkout out this nice intro piece on [env management with conda](https://astrobiomike.github.io/unix/conda-intro).
 
-4. Install requirements: `pip install -r requirements.txt`
+* Activate this environment: `conda activate flasktasks`
 
-5. Install `gunicorn` (production WSGI server): `pip install gunicorn`
+* Install requirements: `pip install -r requirements.txt`
 
-6. Create a new Postgres database: `createdb -h localhost -U [db_username] atullo2_flasktasks_db;`
-* Copy `config.py.template` to `config.py` and change the specifics to what you need
-* In particular, the DB configuration should look something like:
-```
+* Install `gunicorn` (production WSGI server): `pip install gunicorn`
+
+
+### 2. Configure database
+
+* Create a new Postgres database: `createdb -h localhost -U [database_username] [database_name];` It is recommended to name your database with your initials and task name, for example `atullo_flasktasks_db`.
+* Provide your database credentials to the app: `cp config.py.template config.py`, and change the specifics (around line 56-62) accordingly:
+   ```
     PONY = {
         'provider': 'postgres', 
         'host': '127.0.0.1',
         'user': 'atullo2_db_user',
         'password': 'RandomPassword1234',
-        'database': 'atullo2_flasktasks_db'
+        'database': '`atullo_flasktasks_db'
     }
-```
-* To log in and take a look at your database on the Postgres SQL prompt, use:  
- `psql -h localhost -U atullo2_db_user atullo2_flasktasks_db;`  
-  (this will be more interesting after the app has run once and created the tables)
+   ```
+   Make sure to fill in _your_ database username, password, and the name of the database you created for this task.
 
-### Choosing a port number and name/URL for the app
+* To check out your database on the Postgres SQL prompt, use `psql -h localhost -U [database_username] [database_name];` (this will be more interesting after the app has run once and created the tables)
 
-* Pick a port number. In this case I'll use 8000 as an example. The important thing is to use one which isn't in use by any other experiment -- you'll need a way to coordinate this. Port numbers for fixed services run by non-root users can range from 1024 to 32767 in Linux, so maybe give each person their own range of a few hundred ports, to avoid clashes.
-* Test that `gunicorn` can run the code with:  
-  `gunicorn testing_wsgi:application --bind localhost:8000`  
-  for the test configuration or  
-  `gunicorn wsgi:application --bind localhost:8000`  
-  for the production configuration.
-  The main difference between these two is the way that the database is configured. Try the test configuration first.
-  The specifics of this will depend on names in your code, basically here `passenger_wsgi` is the file that creates the application and `application` is what it's called when that file has run. Here I'm using a file which references the Testing configuration.
-* You can check what this server shows with  
-  `curl http://localhost:8000 -o test.html` and then inspect test.html
-* If this doesn't work check `config.py`, in particular `SERVER_NAME` can be a problem. Since we're just serving to localhost it can be removed.
-* Pick a name for your app. This should be different to all the existing apps on the server.
-* In this example, I'll use `atullo2_flasktasks`. So the app would be available as: `https://eco.ppls.ed.ac.uk/atullo2_flasktasks`
+### 3. Test `gunicorn`
 
-### Supervisor config
+* Test the test configurations: `gunicorn testing_wsgi:application --bind localhost:8000` (remember to use your own port number)
+* Test production configurations: `gunicorn wsgi:application --bind localhost:8000`
+* Check server status: `curl http://localhost:8000 -o test.html`
 
-* Switch back to your base environment
-  `conda activate base`
-* Add a section to your `supervisord.conf`:
-```
-[program:flasktasks_gunicorn]
-user=atullo2
-directory=/home/atullo2/flask-tasks/
-environment=SCRIPT_NAME=/atullo2_flasktasks
-command=/home/atullo2/miniconda3/envs/flasktasks/bin/gunicorn --workers 2 --bind localhost:8000 wsgi:application
-autostart=true
-autorestart=true
-stdout_logfile=/home/atullo2/flask-tasks/log/gunicorn.log
-stderr_logfile=/home/atullo2/flask-tasks/log/gunicorn.err.log
-```
-* This tells `supervisord` how to manage your app
-* To pick up this change you'll have to start (or restart) supervisor:  
-  `killall supervisord`  
-  `supervisord -c /home/atullo2/etc/supervisord.conf`
-* `supervisord` automatically runs as a server process (daemon) so will return you to the command line.
-* Change the paths to relate to this specific app
-* For the line `command=` you can get the exact path for `gunicorn` with
- `which gunicorn`
-* Note that `gunicorn` is now using `wsgi:application` which references the Production configuration. (See `wsgi.py`).
-* You'll note this makes use of a log directory for the app, so create this:
-  `mkdir /home/atullo2/flask-tasks/log`
-* The line  
-  `environment=SCRIPT_NAME=/atullo2_flasktasks`  
-  should match the name that you chose for your application above.
-* Start `supervisord` with:
-  `supervisord -c /home/atullo2/etc/supervisord.conf`
+
+### 4. Add supervisor config for the task
+
+* Switch back to your base environment: `conda activate base`
+* Edit `supervisord.conf`: `nano /home/[username]/etc/supervisord.conf`
+* Add the following section to tell `supervisord` how to manage your app:
+  ```
+  [program:flasktasks_gunicorn]
+  user=[username]
+  directory=/home/[username]/[foldername]/
+  environment=SCRIPT_NAME=/[app_name]
+  command=/home/[username]/miniconda3/envs/flasktasks/bin/gunicorn --workers 2 --bind localhost:8000 wsgi:application
+  autostart=true
+  autorestart=true
+  stdout_logfile=/home/[username]/[foldername]/log/gunicorn.log
+  stderr_logfile=/home/[username]/[foldername]/log/gunicorn.err.log
+  ```
+  * Fill in `[username]` and `[foldername]` accordingly. `[app_name]` is the one you picked for the app (see section [Ask an administrator to](#Ask-an-administrator-to)).
+  * For the line `command=` you can get the exact path for `gunicorn` with `which gunicorn`
+  * Change the paths to relate to this specific app
+  * Note that `gunicorn` is now using `wsgi:application` which references the Production configuration. (See `wsgi.py`).
+
+* Create log directories for supervisor: `mkdir /home/[username]/[foldername]/log`
+
+
+### 5. Run with `supervisor`
+
+* Start supervisor: `supervisord -c /home/[username]/etc/supervisord.conf`. Now your experiment should be up and running! 
+Checkout it out at `https://eco.ppls.ed.ac.uk/[app_name]`.
+* To stop it: `supervisorctl -c /home/[username]/etc/supervisord.conf stop flasktasks_gunicorn`
+* To restart: `killall supervisord` and then `supervisord -c /home/[username]/etc/supervisord.conf`
+* *When your Flask app code changes*, you'll need to restart `gunicorn` to see the changes: `supervisorctl -c /home/[username]/etc/supervisord.conf restart flasktasks_gunicorn`
 * Since we specified `autostart=true` for `flasktasks_gunicorn`, it will already be started when `supervisord` started. You can test this with `curl` as above.
-* This can be stopped with:
-`supervisorctl -c /home/atullo2/etc/supervisord.conf stop flasktasks_gunicorn`
-* `supervisorctl` also understands `start` and `restart` in the place of `stop` in this command, to start or restart (stop and then start) the program.
-  
-### When your Flask app code changes
 
-* When you change the app's code you'll need to restart `gunicorn` to see the changes. So e.g. `supervisorctl -c /home/atullo2/etc/supervisord.conf restart flasktasks_gunicorn`
+
+## Admin notes
+
+### Create database user
+
+To create a Postgres database user, the admin can do it with:  
+ `sudo -u postgres psql`
+ and then  
+ `create user atullo2_db_user password 'RandomPassword1234' createdb login;` 
 
 ### Apache configuration
 
@@ -168,13 +168,3 @@ ProxyPassReverse "/atullo2_flasktasks" "http://localhost:8000"
 ```
 * Substitute the name you are using and the port you chose above into these lines.
 * This will have to be done by an administrator so please put in a support request to is.helpline@ed.ac.uk with the configuration that you want to add.
-
-
-## Notes
-
-### Create database user
-
-To create a Postgres database user, the admin can do it with:  
- `sudo -u postgres psql`
- and then  
- `create user atullo2_db_user password 'RandomPassword1234' createdb login;` 
