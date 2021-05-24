@@ -148,7 +148,7 @@ In this guide we use Github to sync experiment code to the server, and do it via
 Checkout it out at `https://eco.ppls.ed.ac.uk/[app_name]`.
 * To stop it: `supervisorctl -c /home/[username]/etc/supervisord.conf stop flasktasks_gunicorn`
 * To restart: `killall supervisord` and then `supervisord -c /home/[username]/etc/supervisord.conf`
-* *When your Flask app code changes*, you'll need to restart `gunicorn` to see the changes: `supervisorctl -c /home/[username]/etc/supervisord.conf restart flasktasks_gunicorn`
+* **When your Flask app code changes**, you'll need to restart `gunicorn` to see the changes: `supervisorctl -c /home/[username]/etc/supervisord.conf restart flasktasks_gunicorn`
 * Since we specified `autostart=true` for `flasktasks_gunicorn`, it will already be started when `supervisord` started. You can test this with `curl` as above.
 
 
@@ -169,4 +169,4 @@ ProxyPass "/atullo2_flasktasks" "http://localhost:8000"
 ProxyPassReverse "/atullo2_flasktasks" "http://localhost:8000"
 ```
 * Substitute the name you are using and the port you chose above into these lines.
-* This will have to be done by an administrator so please put in a support request to is.helpline@ed.ac.uk with the configuration that you want to add.
+
